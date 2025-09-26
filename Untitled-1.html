@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>WebXR Shooting</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>body{margin:0;overflow:hidden}</style>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.156.0/build/three.module.js';
+import { XRButton } from 'https://cdn.jsdelivr.net/npm/three@0.156.0/examples/jsm/webxr/XRButton.js';
+
+let scene, camera, renderer;
+let controller;
+let target;
+let raycaster = new THREE.Raycaster();
+const tempMatrix = new THREE.Matrix4();
+
+init();
+animate();
+
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x202020);
+
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+  document.body.appendChild(XRButton.createButton(renderer));
+
+  const light = new THREE.HemisphereLight(0xffffff, 0x444444);
+  scene.add(light);
+
+  // 地面
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 10),
+    new THREE.MeshStandardMaterial({ color: 0x333333 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  // ターゲット
+  createTarget();
+
+  // コントローラー
+  controller = renderer.xr.getController(0);
+  controller.addEventListener('selectstart', onSelect);
+  scene.add(controller);
+
+  // 銃口の見た目
+  const gun = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, 0.05, 0.2),
+    new THREE.MeshStandardMaterial({ color: 0xcccccc })
+  );
+  gun.position.z = -0.1;
+  controller.add(gun);
+
+  window.addEventListener('resize', onWindowResize);
+}
+
+function createTarget() {
+  if (target) scene.remove(target);
+  const geometry = new THREE.CircleGeometry(0.2, 32);
+  const material = new THREE.MeshStandardMaterial({ color: 0xff3333 });
+  target = new THREE.Mesh(geometry, material);
+  target.position.set(Math.random() * 2 - 1, 1.5, -2); // ランダム位置
+  scene.add(target);
+}
+
+function onSelect() {
+  tempMatrix.identity().extractRotation(controller.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+  const intersects = raycaster.intersectObject(target);
+  if (intersects.length > 0) {
+    scene.remove(target);
+    setTimeout(createTarget, 1000); // 1秒後に再出現
+  }
+}
+
+function animate() {
+  renderer.setAnimationLoop(() => {
+    renderer.render(scene, camera);
+  });
+}
+
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+</script>
+</body>
+</html>
